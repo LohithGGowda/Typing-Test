@@ -1,13 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { getLeaderboard, clearLeaderboard } from "../utils/leaderboard";
 
-const MEDALS       = ["🥇", "🥈", "🥉"];
-const RESET_PASS   = "RCB";          // password to reset the leaderboard
+const MEDALS     = ["🥇", "🥈", "🥉"];
 
 /**
  * Leaderboard
  * Live-updating ranked table sorted by WPM descending.
- * Polls localStorage every 3 s.
+ * Polls the backend API every 3 s so all devices stay in sync.
  *
  * Props:
  *   highlightUsn  — highlights the current participant's row
@@ -15,21 +14,26 @@ const RESET_PASS   = "RCB";          // password to reset the leaderboard
  */
 export default function Leaderboard({ highlightUsn = "", compact = false }) {
   const [entries,      setEntries]      = useState([]);
-
-  // Reset modal state
   const [showModal,    setShowModal]    = useState(false);
   const [password,     setPassword]     = useState("");
   const [pwError,      setPwError]      = useState("");
   const [resetSuccess, setResetSuccess] = useState(false);
+  const [resetting,    setResetting]    = useState(false);
 
   const inputRef = useRef(null);
 
   // Refresh on mount and every 3 s
   useEffect(() => {
-    function refresh() { setEntries(getLeaderboard()); }
+    let cancelled = false;
+
+    async function refresh() {
+      const data = await getLeaderboard();
+      if (!cancelled) setEntries(data);
+    }
+
     refresh();
     const id = setInterval(refresh, 3000);
-    return () => clearInterval(id);
+    return () => { cancelled = true; clearInterval(id); };
   }, []);
 
   // Focus password input when modal opens
@@ -42,15 +46,19 @@ export default function Leaderboard({ highlightUsn = "", compact = false }) {
     }
   }, [showModal]);
 
-  function handleResetConfirm(e) {
+  async function handleResetConfirm(e) {
     e.preventDefault();
-    if (password !== RESET_PASS) {
-      setPwError("Incorrect password. Try again.");
+    setResetting(true);
+    const ok = await clearLeaderboard(password);
+    setResetting(false);
+
+    if (!ok) {
+      setPwError("Incorrect password or server error. Try again.");
       setPassword("");
       inputRef.current?.focus();
       return;
     }
-    clearLeaderboard();
+
     setEntries([]);
     setResetSuccess(true);
     setTimeout(() => {
@@ -89,7 +97,6 @@ export default function Leaderboard({ highlightUsn = "", compact = false }) {
               <span className="leaderboard-live-dot" />
               LIVE
             </div>
-            {/* Reset button — subtle, admin-only feel */}
             <button
               type="button"
               onClick={() => setShowModal(true)}
@@ -156,14 +163,12 @@ export default function Leaderboard({ highlightUsn = "", compact = false }) {
           <div className="lb-modal" onClick={e => e.stopPropagation()}>
 
             {resetSuccess ? (
-              /* Success state */
               <div className="lb-modal-success">
                 <span className="lb-modal-success-icon">✓</span>
                 <p className="lb-modal-success-text">Leaderboard cleared!</p>
               </div>
             ) : (
               <>
-                {/* Modal header */}
                 <div className="lb-modal-header">
                   <div className="lb-modal-icon-wrap">
                     <span className="lb-modal-icon">⚠️</span>
@@ -174,7 +179,6 @@ export default function Leaderboard({ highlightUsn = "", compact = false }) {
                   </p>
                 </div>
 
-                {/* Password form */}
                 <form onSubmit={handleResetConfirm} className="lb-modal-form">
                   <div>
                     <label htmlFor="lb-pw" className="lb-modal-label">Admin Password</label>
@@ -188,24 +192,21 @@ export default function Leaderboard({ highlightUsn = "", compact = false }) {
                       className={`lb-modal-input ${pwError ? "lb-modal-input-error" : ""}`}
                       autoComplete="off"
                     />
-                    {pwError && (
-                      <p className="lb-modal-error">{pwError}</p>
-                    )}
+                    {pwError && <p className="lb-modal-error">{pwError}</p>}
                   </div>
 
                   <div className="lb-modal-actions">
                     <button type="button" onClick={handleModalClose} className="lb-modal-cancel">
                       Cancel
                     </button>
-                    <button type="submit" className="lb-modal-confirm">
-                      Reset All Scores
+                    <button type="submit" className="lb-modal-confirm" disabled={resetting}>
+                      {resetting ? "Resetting…" : "Reset All Scores"}
                     </button>
                   </div>
                 </form>
               </>
             )}
 
-            {/* Close X */}
             {!resetSuccess && (
               <button
                 type="button"

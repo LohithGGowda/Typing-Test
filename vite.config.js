@@ -7,8 +7,14 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
-  // Serve index.html for all routes so react-router-dom handles navigation
   server: {
     historyApiFallback: true,
+    // Proxy /api requests to the backend during development
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+      },
+    },
   },
 })

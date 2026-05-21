@@ -3,17 +3,20 @@ import BrandLayout from "./BrandLayout";
 import { getLeaderboardByRole, clearLeaderboard } from "../utils/leaderboard";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
-const RESET_PASS = "RCB";
 
 /* ── Single role leaderboard panel ───────────────────────────────────────── */
 function RoleBoard({ role, title, icon, accentColor, accentGlow }) {
   const [entries, setEntries] = useState([]);
 
   useEffect(() => {
-    function refresh() { setEntries(getLeaderboardByRole(role)); }
+    let cancelled = false;
+    async function refresh() {
+      const data = await getLeaderboardByRole(role);
+      if (!cancelled) setEntries(data);
+    }
     refresh();
     const id = setInterval(refresh, 3000);
-    return () => clearInterval(id);
+    return () => { cancelled = true; clearInterval(id); };
   }, [role]);
 
   return (
@@ -106,20 +109,23 @@ function RoleBoard({ role, title, icon, accentColor, accentGlow }) {
   );
 }
 
-/* ── Reset modal (reused from Leaderboard.jsx logic) ─────────────────────── */
+/* ── Reset modal ─────────────────────────────────────────────────────────── */
 function ResetModal({ onClose, onReset }) {
-  const [password, setPassword] = useState("");
-  const [pwError,  setPwError]  = useState("");
-  const [success,  setSuccess]  = useState(false);
+  const [password,   setPassword]   = useState("");
+  const [pwError,    setPwError]    = useState("");
+  const [success,    setSuccess]    = useState(false);
+  const [resetting,  setResetting]  = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    if (password !== RESET_PASS) {
-      setPwError("Incorrect password. Try again.");
+    setResetting(true);
+    const ok = await clearLeaderboard(password);
+    setResetting(false);
+    if (!ok) {
+      setPwError("Incorrect password or server error. Try again.");
       setPassword("");
       return;
     }
-    clearLeaderboard();
     setSuccess(true);
     setTimeout(() => { onReset(); onClose(); }, 1800);
   }
@@ -156,7 +162,9 @@ function ResetModal({ onClose, onReset }) {
               </div>
               <div className="lb-modal-actions">
                 <button type="button" onClick={onClose} className="lb-modal-cancel">Cancel</button>
-                <button type="submit" className="lb-modal-confirm">Reset All Scores</button>
+                <button type="submit" className="lb-modal-confirm" disabled={resetting}>
+                  {resetting ? "Resetting…" : "Reset All Scores"}
+                </button>
               </div>
             </form>
             <button type="button" onClick={onClose} className="lb-modal-close" aria-label="Close">✕</button>

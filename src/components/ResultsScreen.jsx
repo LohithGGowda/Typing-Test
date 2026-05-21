@@ -1,19 +1,5 @@
-import { useEffect } from "react";
 import BrandLayout  from "./BrandLayout";
 import Leaderboard  from "./Leaderboard";
-
-/**
- * submitScoreToBackend — placeholder for a real API call.
- */
-async function submitScoreToBackend(name, usn, wpm, accuracy) {
-  // TODO: replace with your API endpoint
-  // await fetch("https://your-api.execute-api.ap-south-1.amazonaws.com/prod/scores", {
-  //   method: "POST",
-  //   headers: { "Content-Type": "application/json" },
-  //   body: JSON.stringify({ name, usn, wpm, accuracy, timestamp: new Date().toISOString() }),
-  // });
-  console.log("[submitScoreToBackend] placeholder →", { name, usn, wpm, accuracy });
-}
 
 function getTier(wpm) {
   if (wpm >= 80) return { label: "Expert",       color: "text-[#e91e8c]",  border: "border-[#e91e8c]" };
@@ -24,10 +10,7 @@ function getTier(wpm) {
 
 export default function ResultsScreen({ participant, wpm, accuracy, onTryAgain, onHome }) {
   const tier = getTier(wpm);
-
-  useEffect(() => {
-    submitScoreToBackend(participant.name, participant.usn, wpm, accuracy);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Score is submitted once in TestPage when the test finishes — not here.
 
   return (
     <BrandLayout participantName={participant.name} onHome={onHome}>
